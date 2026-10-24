@@ -40,10 +40,15 @@ Reinicia la terminal, abre `claude` en la raíz del repo, aprueba el servidor
 Lectura: `list_objects`, `describe_object`, `list_records`, `get_record`,
 `get_related_records`, `get_client_summary`, `get_sale_payment_summary`,
 `list_reports`, `run_report`, `list_dashboards`, `get_dashboard`,
-`list_automation_flows`.
+`list_automation_flows`, `find_products` (busqueda difusa por nombre/aliases).
 
 Escritura (opt-in): `create_record`, `update_record`, `delete_record`,
-`convert_quote_to_sale`.
+`convert_quote_to_sale`, `add_select_option` (ej. marca nueva en `product.brand`).
+
+## Skills
+
+En `.claude/skills/`: `registrar-perfume` y `registrar-inventario`. Ambas piden
+aprobacion antes de escribir y necesitan `PERFUMELAND_MCP_ALLOW_WRITES=true`.
 
 ## Depurar
 

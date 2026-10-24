@@ -6,6 +6,7 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { z } = require("zod");
 const { createApiClient } = require("./apiClient");
+const { rankProducts, normalize } = require("./productMatcher");
 
 const api = createApiClient({
   baseUrl: process.env.PERFUMELAND_API_URL || "http://localhost:5000",
@@ -234,7 +235,87 @@ tool(
   async () => api.get("/api/automation-flows")
 );
 
+// ---------- Productos ----------
+
+let productCache = { at: 0, records: [] };
+
+async function loadAllProducts({ refresh = false } = {}) {
+  if (!refresh && Date.now() - productCache.at < 2 * 60 * 1000) {
+    return productCache.records;
+  }
+
+  const records = [];
+  for (let page = 1; page <= 50; page += 1) {
+    const result = await api.get("/api/custom-records/product", { page, limit: 100 });
+    records.push(...(result.records || []));
+    if (records.length >= (result.total || 0) || !result.records?.length) break;
+  }
+
+  productCache = { at: Date.now(), records };
+  return records;
+}
+
+tool(
+  "find_products",
+  "Busqueda difusa de perfumes por nombre aproximado (tolera typos, orden de palabras, marca, aliases y ruido como 'EDP 100ml'). Devuelve candidatos con score 0-1.",
+  {
+    query: z.string().describe("Nombre tal como lo escribio el usuario o el proveedor"),
+    limit: z.number().int().min(1).max(20).optional(),
+    refresh: z.boolean().optional().describe("true para ignorar la cache de 2 minutos"),
+  },
+  async ({ query, limit, refresh }) => {
+    const products = await loadAllProducts({ refresh });
+    return {
+      totalProducts: products.length,
+      candidates: rankProducts(products, query, limit || 5).map(({ product, score, matchedOn }) => ({
+        id: product._id,
+        score,
+        matchedOn,
+        name: product.name,
+        brand: product.brand,
+        volume: product.volume,
+        gender: product.gender,
+        price: product.price,
+        available: product.available,
+        track_inventory: product.track_inventory,
+        isactive: product.isactive,
+        catalog_status: product.catalog_status,
+      })),
+    };
+  }
+);
+
 // ---------- Escritura (opt-in) ----------
+
+tool(
+  "add_select_option",
+  "Agrega una opcion a un campo select de un objeto (ej. una marca nueva en product.brand). No duplica si ya existe ignorando mayusculas/acentos.",
+  {
+    object: z.string(),
+    field: z.string(),
+    option: z.string().min(1),
+  },
+  async ({ object, field, option }) => {
+    const definition = await api.get(`/api/custom-objects/${seg(object)}`);
+    const target = (definition.fields || []).find((item) => item.apiName === field);
+
+    if (!target) throw new Error(`Campo no encontrado: ${object}.${field}`);
+    if (target.type !== "select") throw new Error(`${object}.${field} no es select`);
+
+    const value = option.trim();
+    const existing = (target.options || []).find(
+      (current) => normalize(current) === normalize(value)
+    );
+    if (existing) return { added: false, option: existing, message: "La opcion ya existia" };
+
+    target.options = [...(target.options || []), value].sort((a, b) =>
+      a.localeCompare(b, "es", { sensitivity: "base" })
+    );
+    await api.put(`/api/custom-objects/${seg(object)}`, definition);
+    return { added: true, option: value };
+  },
+  { write: true }
+);
 
 tool(
   "create_record",
