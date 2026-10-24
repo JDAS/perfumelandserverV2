@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "perfumeland": {
+      "command": "node",
+      "args": ["mcp/src/server.js"],
+      "env": {
+        "PERFUMELAND_API_URL": "${PERFUMELAND_API_URL:-http://localhost:5000}",
+        "PERFUMELAND_EMAIL": "${PERFUMELAND_EMAIL:-}",
+        "PERFUMELAND_PASSWORD": "${PERFUMELAND_PASSWORD:-}",
+        "PERFUMELAND_MCP_ALLOW_WRITES": "${PERFUMELAND_MCP_ALLOW_WRITES:-false}"
+      }
+    }
+  }
+}

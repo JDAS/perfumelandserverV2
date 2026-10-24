@@ -6,6 +6,7 @@
     "test": "node test/run.js",
     "dev": "nodemon src/server.js",
     "seed:sellers": "node src/scripts/upsertSellerObject.js",
+    "upsert:mcp-user": "node src/scripts/upsertMcpUser.js",
     "install:suite": "node src/scripts/installSuite.js",
     "migrate:legacy": "node src/scripts/migrateLegacyData.js",
     "migrate:assets:cloudinary": "node src/scripts/migrateAssetsToCloudinary.js",
