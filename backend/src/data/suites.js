@@ -485,6 +485,16 @@ const commerceSuiteObjects = [
         visibleInForm: true,
       },
       {
+        label: "Link proveedor",
+        apiName: "supplier_url",
+        type: "url",
+        required: false,
+        defaultValue: "",
+        visibleInList: false,
+        visibleInDetail: true,
+        visibleInForm: true,
+      },
+      {
         label: "Tipo de match proveedor",
         apiName: "supplier_match_type",
         type: "text",
@@ -688,6 +698,7 @@ const commerceSuiteObjects = [
               "sort_order",
               "aliases",
               "supplier_match_name",
+              "supplier_url",
               "supplier_match_type",
               "supplier_last_wholesale_price",
               "supplier_price_raw",
@@ -2548,7 +2559,7 @@ const commerceSuiteObjects = [
         ],
       },
       {
-        name: "Colocar precio al editar",
+        name: "Copiar estado de venta al editar",
         isActive: true,
         when: "beforeUpdate",
         runOrder: 0,
@@ -2568,6 +2579,32 @@ const commerceSuiteObjects = [
               targetField: "sale_status",
             },
           },
+        ],
+      },
+      {
+        // Solo re-precia si cambia el producto o la venta de la linea: editar
+        // otra cosa (comision, cantidad, descuento) no debe traer el precio y el
+        // costo de hoy a una venta vieja.
+        name: "Recalcular precio al cambiar producto",
+        isActive: true,
+        when: "beforeUpdate",
+        runOrder: 1,
+        stopOnError: true,
+        conditions: {
+          operator: "AND",
+          conditions: [
+            { field: "product", operator: "isNotEmpty", value: "" },
+            { field: "sale", operator: "isNotEmpty", value: "" },
+            {
+              operator: "OR",
+              conditions: [
+                { field: "product", operator: "changed", value: "" },
+                { field: "sale", operator: "changed", value: "" },
+              ],
+            },
+          ],
+        },
+        actions: [
           {
             type: "setSaleItemPrice",
             config: {

@@ -6,37 +6,30 @@ require("dotenv").config({ path: envPath });
 
 const connectDB = require("../config/db");
 const CustomObject = require("../models/CustomObject");
+const { getSuiteById } = require("../data/suites");
 
-const pricingAction = {
-  type: "setSaleItemPrice",
-  config: {
-    productLookupField: "product",
-    saleLookupField: "sale",
-    cashPriceSourceField: "price",
-    targetField: "price",
-    saleTypeField: "type",
-    creditSurcharge: 5000,
-    creditSurchargeLower: 3000,
-    creditSurchargeThreshold: 25000,
-  },
-};
+// Triggers de sale_item que este script administra. Se toman de la suite
+// commerce-ops (fuente de verdad) y reemplazan a los del objeto en la base.
+// "Colocar precio al editar" es el nombre viejo: re-preciaba cualquier edicion
+// de una linea con el precio y costo de hoy; se elimina al sincronizar.
+const MANAGED_TRIGGER_NAMES = new Set([
+  "Colocar precio al crear",
+  "Colocar precio al editar",
+  "Copiar estado de venta al editar",
+  "Recalcular precio al cambiar producto",
+]);
 
-function buildTrigger(name, when) {
-  return {
-    name,
-    isActive: true,
-    when,
-    runOrder: 0,
-    stopOnError: true,
-    conditions: {
-      operator: "AND",
-      conditions: [
-        { field: "product", operator: "isNotEmpty", value: "" },
-        { field: "sale", operator: "isNotEmpty", value: "" },
-      ],
-    },
-    actions: [pricingAction],
-  };
+function getSuiteSaleItemTriggers() {
+  const suite = getSuiteById("commerce-ops");
+  const saleItem = (suite?.objects || []).find((object) => object.apiName === "sale_item");
+
+  if (!saleItem) {
+    throw new Error("La suite commerce-ops no define sale_item");
+  }
+
+  return (saleItem.automationTriggers || []).filter((trigger) =>
+    MANAGED_TRIGGER_NAMES.has(trigger.name)
+  );
 }
 
 async function main() {
@@ -48,24 +41,20 @@ async function main() {
     throw new Error("No se encontro el objeto sale_item");
   }
 
-  const triggerNames = new Set([
-    "Colocar precio al crear",
-    "Colocar precio al editar",
-  ]);
-
   const remainingTriggers = (objectDefinition.automationTriggers || []).filter(
-    (trigger) => !triggerNames.has(trigger.name)
+    (trigger) => !MANAGED_TRIGGER_NAMES.has(trigger.name)
   );
+  const suiteTriggers = getSuiteSaleItemTriggers();
 
-  objectDefinition.automationTriggers = [
-    ...remainingTriggers,
-    buildTrigger("Colocar precio al crear", "beforeInsert"),
-    buildTrigger("Colocar precio al editar", "beforeUpdate"),
-  ];
+  objectDefinition.automationTriggers = [...remainingTriggers, ...suiteTriggers];
+  objectDefinition.markModified("automationTriggers");
 
   await objectDefinition.save();
 
-  console.log("Triggers de sale_item sincronizados");
+  console.log(
+    "Triggers de sale_item sincronizados:",
+    objectDefinition.automationTriggers.map((trigger) => `${trigger.name} (${trigger.when})`)
+  );
   await mongoose.disconnect();
 }
 
