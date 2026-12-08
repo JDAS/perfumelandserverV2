@@ -82,6 +82,33 @@ function buildMongoQuery({ objectDefinition, search, filters, viewFilters }) {
   return query;
 }
 
+// Registros con hidden=true no salen en las listas. Con ?ocultas=1 se listan
+// solo los ocultos. Si un filtro ya menciona "hidden", se respeta tal cual.
+const HIDDEN_FIELD = "hidden";
+
+function isTruthyParam(value) {
+  return ["1", "true", "si", "sí", "yes"].includes(String(value ?? "").trim().toLowerCase());
+}
+
+function applyHiddenRecordsRule(query, { objectDefinition, params = {}, filters = [], viewFilters = [] }) {
+  const hasHiddenField = (objectDefinition?.fields || []).some(
+    (field) => field.apiName === HIDDEN_FIELD
+  );
+  if (!hasHiddenField) return query;
+
+  const explicitlyFiltered = [...filters, ...viewFilters].some(
+    (filter) => filter?.field === HIDDEN_FIELD
+  );
+  if (explicitlyFiltered) return query;
+
+  const condition = isTruthyParam(params.ocultas)
+    ? { [HIDDEN_FIELD]: true }
+    : { [HIDDEN_FIELD]: { $ne: true } };
+
+  query.$and = [...(query.$and || []), condition];
+  return query;
+}
+
 function buildLookupLabel(doc = {}, referenceTo = "") {
   const baseLabel =
     doc.name || doc.label || doc.title || doc.fullName || String(doc._id || "");
@@ -202,6 +229,8 @@ async function listRecords({ objectDefinition, params = {} }) {
     filters,
     viewFilters,
   });
+
+  applyHiddenRecordsRule(query, { objectDefinition, params, filters, viewFilters });
 
   const [rawRecords, total] = await Promise.all([
     RecordModel.find(query)

@@ -1529,6 +1529,16 @@ const commerceSuiteObjects = [
         visibleInDetail: true,
         visibleInForm: true,
       },
+      {
+        label: "Oculta",
+        apiName: "hidden",
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        visibleInList: false,
+        visibleInDetail: true,
+        visibleInForm: true,
+      },
     ],
     layout: [
       {
@@ -1561,6 +1571,7 @@ const commerceSuiteObjects = [
               "total_paid",
               "balance_due",
               "payment_status",
+              "hidden",
             ],
           },
           {

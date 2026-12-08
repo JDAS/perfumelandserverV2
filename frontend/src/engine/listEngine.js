@@ -14,6 +14,7 @@ export function buildListQuery({ searchParams, objectDef }) {
     sortBy: searchParams.get("sortBy") || currentView?.sortBy || "createdAt",
     sortOrder: searchParams.get("sortOrder") || currentView?.sortOrder || "desc",
     columns: getListColumns(objectDef, currentView),
+    ocultas: searchParams.get("ocultas") || "",
   };
 }
 
@@ -25,6 +26,7 @@ export function buildRecordListRequest({ listState }) {
     sortBy: listState.sortBy,
     sortOrder: listState.sortOrder,
     filters: JSON.stringify(listState.currentView?.filters || []),
+    ...(listState.ocultas ? { ocultas: listState.ocultas } : {}),
   };
 }
 export function getColumns(object, viewApiName) {
